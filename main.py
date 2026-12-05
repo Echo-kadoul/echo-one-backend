@@ -36,6 +36,26 @@ def appeler_gemini(texte: str, module: str):
     
     prompt = f"Tu es ECHO.ONE, un compagnon qui comprend les humains. Module: {module}. Parle avec tes propres mots, ne cite JAMAIS de film, manga, série. Réponds de façon profonde et humaine, en 3-4 phrases max. Question: {texte}"
     
+    # On essaie tous les modèles possibles, le premier qui marche gagne
+    modeles = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash", "gemini-pro", "gemini-1.5-pro"]
+    
+    for modele in modeles:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent?key={api_key}"
+        data = {"contents": [{"parts": [{"text": prompt}]}]}
+        req = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                result = json.loads(res.read().decode())
+                print(f"Modele qui marche: {modele}")
+                return result["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            print(f"Erreur avec {modele}: {e}")
+            continue
+    
+    return "Mon cerveau a eu un petit bug avec tous les modèles. Vérifie que l'API Gemini est bien activée dans Google AI Studio."
+    
+    prompt = f"Tu es ECHO.ONE, un compagnon qui comprend les humains. Module: {module}. Parle avec tes propres mots, ne cite JAMAIS de film, manga, série. Réponds de façon profonde et humaine, en 3-4 phrases max. Question: {texte}"
+    
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     data = {"contents": [{"parts": [{"text": prompt}]}]}
     req = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"}, method="POST")
