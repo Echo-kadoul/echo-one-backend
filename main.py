@@ -49,7 +49,7 @@ def appeler_gemini(module: str, message: str):
         "Tu analyses les comportements, les motivations et les consequences. "
         f"Module actuel : {module}. Si COMPANION, sois doux et a l'ecoute. Si WISDOM, sois profond. Si STORY, analyse les motivations. Si HUMAN, explique la psychologie."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={cle}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     data = {
         "system_instruction": {"parts": [{"text": systeme}]},
         "contents": [{"parts": [{"text": message}]}],
