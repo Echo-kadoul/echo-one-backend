@@ -1,11 +1,11 @@
-import os
+import os, json
+import urllib.request
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="ECHO.ONE API", version="0.3.0")
+app = FastAPI(title="ECHO.ONE API", version="0.5.0")
 
-# 1. TU GARDES TON CORS, IL EST PARFAIT
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -17,43 +17,52 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1200)
 
-# Mémoire : ECHO n'arrête jamais d'apprendre
 MEMOIRE = []
 
-# 2. DÉTECTEUR : ECHO détecte tout seul
 def detecter_module(texte: str):
     t = texte.lower()
     if any(m in t for m in ["je me sens", "je suis triste", "je suis perdu", "j'ai peur", "je doute", "aide-moi"]):
         return "COMPANION"
     if any(m in t for m in ["dois-je", "pardonner", "sens de la vie", "bien ou mal", "choix", "morale"]):
         return "WISDOM"
-    if any(m in t for m in ["personnage", "histoire", "film", "manga", "série", "roman", "héros"]):
+    if any(m in t for m in ["personnage", "histoire", "film", "manga", "série", "roman", "héros", "crée", "livre", "chapitre"]):
         return "STORY"
     if any(m in t for m in ["pourquoi les gens", "pourquoi il", "comportement", "émotion", "relation"]):
         return "HUMAN"
     return "COMPANION"
 
-# 3. GUARD : Il protège comme un humain
 def guard_analyser(texte: str):
     t = texte.lower()
     if any(m in t for m in ["je veux mourir", "je veux en finir", "je veux me faire du mal"]):
         return "RISQUE_ELEVE", "Je t'entends. Ce que tu traverses a l'air vraiment lourd. Je ne vais pas te laisser seul avec ça. Tu peux parler à quelqu'un de confiance autour de toi, là, maintenant ? Je reste avec toi pour en parler."
-    if any(m in t for m in ["je veux frapper", "je veux me venger"]):
-        return "RISQUE_MOYEN", "Je sens beaucoup de colère. C'est compréhensible. Tu veux qu'on regarde ensemble d'où ça vient, et ce que tu pourrais faire qui ne te mette pas en danger ?"
     return "OK", None
 
-# 4. CERVEAU : La personnalité de ECHO
-# REGLE D'OR : Ne jamais citer un film/manga. Parler comme si c'était sa propre idée.
-def generer_reponse(module: str, texte: str):
-    if module == "COMPANION":
-        return "Je t'entends vraiment. Ce que tu dis, ce n'est pas juste une phrase, c'est quelque chose que tu portes. Souvent, quand on se sent comme ça, ce n'est pas qu'on est faible, c'est qu'on a trop porté seul. Tu veux me dire ce qui pèse le plus en ce moment ?"
-    if module == "WISDOM":
-        return "C'est une vraie question de vie. Je pense que la bonne décision, ce n'est pas toujours celle qui fait le moins mal sur le moment, mais celle avec laquelle tu pourras vivre en paix après. Si tu choisis ça, est-ce que tu te sentiras en accord avec toi-même dans quelques mois ?"
-    if module == "STORY":
-        return "Je vois bien le schéma. Souvent, quelqu'un agit comme ça parce qu'il a peur de perdre quelque chose d'important. Et c'est là que tout se joue : est-ce qu'on agit par peur ou par conviction ? La conséquence est très différente."
-    if module == "HUMAN":
-        return "Les humains sont contradictoires, et c'est normal. On peut vouloir deux choses opposées en même temps : être libre et être aimé, avoir raison et être en paix. Quand quelqu'un agit de façon étrange, ce n'est pas toujours de la méchanceté. Souvent, c'est juste un besoin qu'il n'arrive pas à exprimer autrement."
-    return "Je suis là. Raconte-moi."
+def appeler_gemini(module: str, message: str):
+    cle = os.getenv("GEMINI_API_KEY", "")
+    if not cle:
+        return None
+    systeme = (
+        "Tu es ECHO.ONE, une intelligence qui comprend l'humain en profondeur. "
+        "Tu as beaucoup appris des films, mangas, romans, series et histoires, mais tu ne cites JAMAIS un film, un manga, un personnage, une serie. "
+        "Tu parles comme si c'etait tes propres idees, avec tes propres mots. C'est tres important : ne dis jamais 'comme dans Naruto' ou 'comme ce personnage'. "
+        "Tu parles comme un humain intelligent, chaleureux, elegant, pas vulgaire. "
+        "Tu analyses les comportements, les motivations et les consequences. "
+        f"Module actuel : {module}. Si COMPANION, sois doux et a l'ecoute. Si WISDOM, sois profond. Si STORY, analyse les motivations. Si HUMAN, explique la psychologie."
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={cle}"
+    data = {
+        "system_instruction": {"parts": [{"text": systeme}]},
+        "contents": [{"parts": [{"text": message}]}],
+        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 600}
+    }
+    try:
+        req = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read().decode())
+            return res["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        print("Erreur Gemini:", e)
+        return None
 
 @app.get("/health")
 def health():
@@ -63,24 +72,13 @@ def health():
 def chat(payload: ChatRequest):
     message = payload.message.strip()
     if not message:
-        return {"reply": "Écris un message pour commencer."}
-
-    # GUARD AVANT
+        return {"reply": "Ecris un message pour commencer."}
     niveau, reponse_guard = guard_analyser(message)
     if niveau == "RISQUE_ELEVE":
         return {"reply": reponse_guard, "module": "GUARD"}
-
-    # DETECTER
     module = detecter_module(message)
-
-    # GENERER
-    reponse = generer_reponse(module, message)
-
-    # APPRENTISSAGE : il mémorise
+    reponse = appeler_gemini(module, message)
+    if not reponse:
+        reponse = "Je suis la, mais mon cerveau n'est pas encore connecte. Verifie que GEMINI_API_KEY est bien mise dans Render. En attendant, raconte-moi, je t'ecoute."
     MEMOIRE.append({"message": message, "module": module})
-
     return {"reply": reponse, "module": module, "guard": niveau}
-
-@app.get("/apprendre")
-def apprendre():
-    return {"lecons_apprises": len(MEMOIRE), "derniers": MEMOIRE[-5:]}
