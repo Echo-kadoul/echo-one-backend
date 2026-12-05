@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECHO.ONE</title>
+<style>
+body{font-family:Arial;background:#0f0f1a;color:white;text-align:center;padding:20px}
+h1{font-size:42px;letter-spacing:5px}
+h1 span{color:#a78bfa}
+#chat{background:#1e1e2e;border-radius:20px;padding:20px;max-width:500px;margin:20px auto;min-height:200px;text-align:left}
+input{width:90%;padding:12px;border-radius:20px;border:none;margin-top:10px}
+button{padding:10px 18px;border:none;border-radius:20px;background:#a78bfa;color:white;margin:5px;cursor:pointer}
+button.active{background:white;color:#7c3aed}
+#send{background:#7c3aed;width:95%;margin-top:10px;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>ECHO<span>.ONE</span></h1>
+<p>Ton compagnon qui t'écoute vraiment.</p>
+<div id="chat">Bonjour, c'est ECHO. Comment tu te sens aujourd'hui ?</div>
+<div>
+<button onclick="setModule('motivation',this)" class="active">Motivation</button>
+<button onclick="setModule('amour',this)">Amour</button>
+<button onclick="setModule('stress',this)">Stress</button>
+<button onclick="setModule('compagnon',this)">Compagnon</button>
+</div>
+<input id="msg" placeholder="Écris à ECHO...">
+<button id="send" onclick="envoyer()">Envoyer à ECHO</button>
+<script>
+let moduleActuel="motivation";
+function setModule(m,btn){moduleActuel=m;document.querySelectorAll('button').forEach(b=>b.classList.remove('active'));btn.classList.add('active')}
+async function envoyer(){
+let message=document.getElementById('msg').value;
+if(!message) return;
+let chat=document.getElementById('chat');
+chat.innerHTML+="<br><br><b>Toi :</b> "+message;
+document.getElementById('msg').value="";
+chat.innerHTML+="<br><br><i>ECHO réfléchit...</i>";
+let res=await fetch("https://echo-one-backend.onrender.com/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:message,module:moduleActuel})});
+let data=await res.json();
+chat.innerHTML+="<br><br><b>ECHO :</b> "+data.reponse;
+}
+</script>
+</body>
+</html>
