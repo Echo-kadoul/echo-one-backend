@@ -32,9 +32,34 @@ def guard_analyser(texte: str):
 def appeler_gemini(texte: str, module: str):
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        return "Mon cerveau n'est pas encore connecté. La clé GEMINI_API_KEY n'est pas trouvée dans Render."
+        return "Mon cerveau n'est pas encore connecté."
     
     prompt = f"Tu es ECHO.ONE, un compagnon qui comprend les humains. Module: {module}. Parle avec tes propres mots, ne cite JAMAIS de film, manga, série. Réponds de façon profonde et humaine, en 3-4 phrases max. Question: {texte}"
+    
+    modeles = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"]
+    
+    for modele in modeles:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent"
+        data = {"contents": [{"parts": [{"text": prompt}]}]}
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(data).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key.strip()
+            },
+            method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                result = json.loads(res.read().decode())
+                print(f"Modele qui marche: {modele}")
+                return result["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            print(f"Erreur avec {modele}: {e}")
+            continue
+    
+    return "Mon cerveau a eu un petit bug, réessaie."
     
     # On essaie tous les modèles possibles, le premier qui marche gagne
     modeles = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash", "gemini-pro", "gemini-1.5-pro"]
