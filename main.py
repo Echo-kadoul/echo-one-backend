@@ -36,7 +36,7 @@ def appeler_gemini(texte: str, module: str):
     
     prompt = f"Tu es ECHO.ONE, un compagnon qui comprend les humains. Module: {module}. Parle avec tes propres mots, ne cite JAMAIS de film, manga, série. Réponds de façon profonde et humaine, en 3-4 phrases max. Question: {texte}"
     
-    modeles = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"]
+    modeles = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"]
     
     for modele in modeles:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent"
