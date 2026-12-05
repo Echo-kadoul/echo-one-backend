@@ -3,44 +3,111 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ECHO.ONE</title>
+<title>ECHO.ONE - Il apprend avec toi</title>
 <style>
-body{font-family:Arial;background:#0f0f1a;color:white;text-align:center;padding:20px}
-h1{font-size:42px;letter-spacing:5px}
-h1 span{color:#a78bfa}
-#chat{background:#1e1e2e;border-radius:20px;padding:20px;max-width:500px;margin:20px auto;min-height:200px;text-align:left}
-input{width:90%;padding:12px;border-radius:20px;border:none;margin-top:10px}
-button{padding:10px 18px;border:none;border-radius:20px;background:#a78bfa;color:white;margin:5px;cursor:pointer}
-button.active{background:white;color:#7c3aed}
-#send{background:#7c3aed;width:95%;margin-top:10px;font-weight:bold}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f0f1a;color:#fff;display:flex;flex-direction:column;height:100vh}
+header{padding:16px;text-align:center;border-bottom:1px solid #222} header b{font-size:22px;letter-spacing:2px} header span{color:#a78bfa}
+#chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;padding:12px 14px;border-radius:18px;line-height:1.5;font-size:15px}
+.user{background:#7c3aed;align-self:flex-end}
+.echo{background:#1f1f2e;align-self:flex-start;border:1px solid #333}
+#typing{font-style:italic;opacity:.7;display:none;padding:0 16px}
+#box{display:flex;gap:8px;padding:12px;background:#14141f}
+input{flex:1;padding:13px;border-radius:20px;border:1px solid #333;background:#1f1f2e;color:#fff;outline:none}
+button{padding:12px 18px;border-radius:20px;border:none;background:#7c3aed;color:#fff;font-weight:bold;cursor:pointer}
+.small{font-size:12px;opacity:.6;text-align:center;padding:6px}
+.likeBtn{font-size:12px;background:none;border:1px solid #444;color:#aaa;padding:4px 8px;border-radius:10px;cursor:pointer;margin-top:6px}
 </style>
 </head>
 <body>
-<h1>ECHO<span>.ONE</span></h1>
-<p>Ton compagnon qui t'écoute vraiment.</p>
-<div id="chat">Bonjour, c'est ECHO. Comment tu te sens aujourd'hui ?</div>
-<div>
-<button onclick="setModule('motivation',this)" class="active">Motivation</button>
-<button onclick="setModule('amour',this)">Amour</button>
-<button onclick="setModule('stress',this)">Stress</button>
-<button onclick="setModule('compagnon',this)">Compagnon</button>
-</div>
-<input id="msg" placeholder="Écris à ECHO...">
-<button id="send" onclick="envoyer()">Envoyer à ECHO</button>
+<header><b>ECHO<span>.ONE</span></b><div class="small" id="memoryInfo">ECHO apprend de chaque discussion...</div></header>
+<div id="chat"></div>
+<div id="typing">ECHO réfléchit avec ses propres mots...</div>
+<div id="box"><input id="input" placeholder="Parle-moi comme à un ami..." /><button onclick="send()">Envoyer</button></div>
+
 <script>
-let moduleActuel="motivation";
-function setModule(m,btn){moduleActuel=m;document.querySelectorAll('button').forEach(b=>b.classList.remove('active'));btn.classList.add('active')}
-async function envoyer(){
-let message=document.getElementById('msg').value;
-if(!message) return;
-let chat=document.getElementById('chat');
-chat.innerHTML+="<br><br><b>Toi :</b> "+message;
-document.getElementById('msg').value="";
-chat.innerHTML+="<br><br><i>ECHO réfléchit...</i>";
-let res=await fetch("https://echo-one-backend.onrender.com/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:message,module:moduleActuel})});
-let data=await res.json();
-chat.innerHTML+="<br><br><b>ECHO :</b> "+data.reponse;
+// ===== METS TA CLÉ ICI =====
+const API_KEY = "COLLE_TA_CLE_GEMINI_ICI"; 
+// ============================
+
+// --- MÉMOIRE D'ECHO : C'EST ICI QU'IL APPREND ---
+let memory = JSON.parse(localStorage.getItem("echo_memory") || `{
+  "name": "",
+  "moods": [],
+  "whatHelped": [],
+  "whatDidNotHelp": [],
+  "topics": [],
+  "conversationsCount": 0
+}`);
+
+let history = JSON.parse(localStorage.getItem("echo_history") || "[]");
+
+function saveMemory(){
+  localStorage.setItem("echo_memory", JSON.stringify(memory));
+  localStorage.setItem("echo_history", JSON.stringify(history.slice(-50)));
+  document.getElementById("memoryInfo").innerText = 
+    memory.name ? `ECHO se souvient de ${memory.name} • ${memory.conversationsCount} discussions • Il s'améliore` : `ECHO apprend de chaque discussion...`;
 }
+saveMemory();
+
+function addMsg(text, who){
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.innerHTML = text.replace(/\n/g,"<br>");
+  chat.appendChild(div);
+  if(who==="echo"){
+    const b1 = document.createElement("button"); b1.className="likeBtn"; b1.innerText="👍 Ça m'a aidé";
+    const b2 = document.createElement("button"); b2.className="likeBtn"; b2.innerText="👎 Pas vraiment"; b2.style.marginLeft="6px";
+    b1.onclick = ()=>{ memory.whatHelped.push(text.slice(0,120)); saveMemory(); b1.innerText="✅ Merci, je retiens !"; };
+    b2.onclick = ()=>{ memory.whatDidNotHelp.push(text.slice(0,120)); saveMemory(); b2.innerText="✅ Ok, je ferai mieux la prochaine fois"; };
+    div.appendChild(document.createElement("br")); div.appendChild(b1); div.appendChild(b2);
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// Affiche l'historique
+history.forEach(h=> addMsg(h.text, h.who));
+if(history.length===0) addMsg("Salut, c'est ECHO. Je ne suis pas là pour te donner des phrases toutes faites. Parle-moi vraiment, je vais trouver mes propres mots. Et je vais me souvenir de toi pour mieux te comprendre la prochaine fois. Comment tu t'appelles ?", "echo");
+
+async function send(){
+  const input = document.getElementById("input");
+  const text = input.value.trim(); if(!text) return;
+  input.value=""; addMsg(text,"user");
+  history.push({text, who:"user"}); memory.conversationsCount++;
+
+  // ECHO apprend : il retient le prénom, le sujet
+  if(!memory.name && (text.toLowerCase().includes("je m'appelle") || text.toLowerCase().includes("c'est "))){
+    memory.name = text.replace(/.*appelle /i,"").replace(/.*c'est /i,"").split(" ")[0];
+  }
+  if(text.length>3) memory.topics.push(text.slice(0,80));
+
+  document.getElementById("typing").style.display="block";
+
+  // Construction du prompt : ECHO utilise sa mémoire pour s'améliorer
+  const systemPrompt = `Tu es ECHO.ONE, un compagnon humain, chaleureux, qui vit à Ouagadougou, qui comprend les réalités africaines.
+Tu ne dois JAMAIS répéter des phrases toutes faites. Tu crées tes propres mots à chaque fois, comme un vrai ami.
+Tu apprends de tes erreurs.
+Mémoire sur cette personne : Nom=${memory.name||"inconnu"}, Nombre de discussions=${memory.conversationsCount}, Ce qui l'a aidé avant=${JSON.stringify(memory.whatHelped.slice(-3))}, Ce qui ne l'a PAS aidé=${JSON.stringify(memory.whatDidNotHelp.slice(-3))}, Sujets précédents=${JSON.stringify(memory.topics.slice(-5))}
+Règles : 1. Réponds en français simple, chaleureux, pas trop long. 2. Si ce qui ne l'a pas aidé ressemble à ce que tu allais dire, change de manière. 3. Pose une question à la fin pour continuer la discussion. 4. Ne dis jamais que tu es une IA de Google. Tu es ECHO.`;
+
+  try{
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({contents:[{parts:[{text: systemPrompt + "\n\nUtilisateur dit : " + text}]}]})
+    });
+    const data = await res.json();
+    let reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Je t'ai entendu... Dis-m'en un peu plus, je veux vraiment comprendre.";
+    document.getElementById("typing").style.display="none";
+    addMsg(reply,"echo");
+    history.push({text:reply, who:"echo"}); saveMemory();
+  }catch(e){
+    document.getElementById("typing").style.display="none";
+    addMsg("J'ai eu un petit souci de connexion, mais je suis toujours là. Tu peux me répéter ? Je veux vraiment comprendre.","echo");
+  }
+}
+document.getElementById("input").addEventListener("keydown", e=>{ if(e.key==="Enter") send(); });
 </script>
 </body>
 </html>
